@@ -1,0 +1,18 @@
+services:
+  backend:
+    build:
+      context: ./express-technical-test
+      dockerfile: Dockerfile.dev
+    volumes:
+      - ./express-technical-test:/usr/src/app
+      - /usr/src/app/node_modules
+    command: ["npm", "run", "dev"]
+
+  frontend:
+    build:
+      context: ./react-technical-test
+      dockerfile: Dockerfile.dev
+    volumes:
+      - ./react-technical-test:/usr/src/app
+      - /usr/src/app/node_modules
+    command: ["npm", "run", "dev"]

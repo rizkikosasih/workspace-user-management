@@ -1,0 +1,22 @@
+{
+  "folders": [
+    {
+      "name": "Workspace Technical Test (Root)",
+      "path": "."
+    },
+    {
+      "name": "Backend Express API",
+      "path": "express-technical-test"
+    },
+    {
+      "name": "Frontend React App",
+      "path": "react-technical-test"
+    }
+  ],
+  "settings": {
+    "git.scanRepositories": [
+      "express-technical-test",
+      "react-technical-test"
+    ]
+  }
+}

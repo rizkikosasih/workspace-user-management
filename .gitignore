@@ -1,0 +1,12 @@
+/express-technical-test/
+/react-technical-test/
+
+.env
+.env.*
+!.env.example
+
+.idea/
+.vscode/
+.DS_Store
+*.log
+*.zip

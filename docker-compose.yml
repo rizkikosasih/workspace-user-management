@@ -1,0 +1,36 @@
+services:
+  backend:
+    build:
+      context: ./express-technical-test
+      dockerfile: Dockerfile
+    container_name: backend
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./express-technical-test/src:/usr/src/app/src
+      - ./express-technical-test/prisma:/usr/src/app/prisma
+      - /usr/src/app/node_modules
+    command: ["npm", "run", "dev"]
+    environment:
+      - PORT=${PORT:-4000}
+      - DATABASE_URL=${DATABASE_URL:-mysql://root:root@local-mysql:3306/appdb}
+      - REDIS_URL=${REDIS_URL:-redis://local-redis:6379}
+    networks:
+      - default
+      - services_default
+
+  frontend:
+    build:
+      context: ./react-technical-test
+      dockerfile: Dockerfile
+    container_name: frontend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./react-technical-test/src:/usr/src/app/src
+      - /usr/src/app/node_modules
+    command: ["npm", "run", "dev"]
+
+networks:
+  services_default:
+    external: true
