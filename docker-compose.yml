@@ -1,9 +1,9 @@
 services:
   backend:
     build:
-      context: ./express-technical-test
+      context: ./express-user-management
       dockerfile: Dockerfile
-    container_name: backend
+    container_name: user-management-backend
     env_file:
       - ./.env
     ports:
@@ -31,9 +31,9 @@ services:
 
   frontend:
     build:
-      context: ./react-technical-test
+      context: ./react-user-management
       dockerfile: Dockerfile
-    container_name: frontend
+    container_name: user-management-frontend
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3040}:3000"
     depends_on:
