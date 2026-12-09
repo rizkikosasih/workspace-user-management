@@ -10,20 +10,21 @@ Sistem menyediakan layanan autentikasi berbasis JWT dengan rotasi refresh token 
 | :--- | :--- | :--- |
 | `workspace-technical-test` | Orkestrator Docker Compose, konfigurasi `.env` workspace, dan PRD | `.` |
 | `express-technical-test` | Backend RESTful API (Express 4, TypeScript 5.6+, Prisma 5, Redis 8, OpenAPI 3.0.3) | `./express-technical-test` |
-| `react-technical-test` | Frontend SPA (React 18, Vite, Tailwind CSS, TypeScript) | `./react-technical-test` |
+| `react-technical-test` | Frontend SPA (React 19, Vite 7, Tailwind CSS 4, TypeScript 5.9, TanStack Query 5, Zod 4) | `./react-technical-test` |
 
 ## 2. Ketentuan Teknis dan Infrastruktur
 
 - **Backend:** Node.js 20 LTS (`>= 20.19.0`, image `node:20-alpine3.21`, peningkatan dari baseline Node.js 18), Express 4 (`4.22.3`, dependensi `^4.18.2`), TypeScript 5.6+ (`^5.6.0`, terpasang `5.9.2`, `strict: true`, tanpa tipe `any`), Prisma 5 (`5.22.0`), `bcrypt` v6 (`6.0.0`), `zod` v4 (`4.6.7`), dan `tsx` v4 (`4.23.15`, menggantikan `ts-node` serta `ts-node-dev` untuk mode pengembangan dan eksekusi skrip TypeScript).
-- **Frontend:** React 18, Vite, Tailwind CSS, TypeScript.
+- **Frontend:** Node.js 20 LTS (`>= 20.19.0`), React 19 (`^19.3.1`), React DOM (`^19.3.1`), TypeScript (`^5.9.3`, `strict: true`, `noImplicitAny: true`), Vite 7 (`^7.3.8`, `@vitejs/plugin-react` `^5.2.0`), `@tailwindcss/vite` dan Tailwind CSS 4 (`^4.3.5`, tanpa `daisyui`, `postcss`, maupun `autoprefixer`), `react-router-dom` (`^7.18.7`), `@tanstack/react-query` (`^5.108.7`), `react-hook-form` (`^7.93.0`), `@hookform/resolvers` (`^5.9.2`), `zod` v4 (`^4.6.7`), `lucide-react` (`^1.89.0`), serta aset font lokal `@fontsource/ibm-plex-sans` (`^5.3.1`) dan `@fontsource/jetbrains-mono` (`^5.3.1`) tanpa CDN eksternal.
 - **Basis Data:** MySQL 8.0 (`local-mysql` pada jaringan eksternal `services_default`), migrasi Prisma 5, seeder >= 5000 baris dummy memakai `@faker-js/faker` v10 (`10.6.0`), stored procedure `sp_count_active_users_by_role`, dan berkas SQL dump `express-technical-test/prisma/dump.sql`.
 - **Cache dan Sesi:** Redis 8 (`local-redis` pada jaringan eksternal `services_default`) dengan klien `redis` v4 (`4.7.1`).
 - **Dokumentasi API:** Spesifikasi OpenAPI 3.0.3 tersaji di `/api/docs` (Swagger UI) dan `/api/docs.json`.
-- **Kualitas Kode dan Audit Dependensi:** ESLint v10 (`10.16.0`) Flat Config (`eslint.config.mjs` bersama `@eslint/js` `10.0.1`, `typescript-eslint` `8.75.0`, `eslint-config-prettier` `10.2.0`, dan `globals` `17.15.0`), Prettier v3 (`3.6.2`, `^3.0.0`, dengan `*.md` di `.prettierignore`), Vitest v4 (`4.1.12`) + `@vitest/coverage-v8` (`4.1.12`) + Supertest (`7.3.2`), serta audit dependensi `npm audit` dan `npm audit --omit=dev` dengan 0 kerentanan.
+- **Kualitas Kode dan Audit Dependensi:** ESLint v10 (`10.16.0` / `^10.16.0`) Flat Config (`eslint.config.mjs` bersama `@eslint/js`, `typescript-eslint`, `eslint-config-prettier`, dan `globals`; ditambah `eslint-plugin-react-hooks` serta `eslint-plugin-react-refresh` pada frontend), Prettier v3 (`3.6.2` di backend dan `^3.10.2` di frontend, dengan `*.md` di `.prettierignore`), Vitest v4 (`4.1.12`) + `@vitest/coverage-v8` (`4.1.12`) + Supertest (`7.3.2`) pada backend serta `@testing-library/react` (`^16.3.3`) + `jsdom` (`^27.4.0`) pada frontend, serta audit dependensi `npm audit` dan `npm audit --omit=dev` dengan `0 vulnerabilities` di kedua repositori.
 - **Port dan Kredensial Workspace:**
   - Seluruh kredensial dan variabel lingkungan dibaca dari berkas `.env` workspace (`env_file`), tanpa nilai rahasia literal di `docker-compose.yml` maupun `.env.example`.
   - Port host default terikat pada loopback `127.0.0.1` dengan pemetaan non-bentrok: `BACKEND_PORT=4040` (mengarah ke port container `4000`) dan `FRONTEND_PORT=3040` (mengarah ke port container `3000`).
   - Image produksi backend menggunakan multi-stage build `node:20-alpine3.21` dengan user non-root (`node`), paket `openssl` untuk query engine Prisma, exec-form `CMD`, dan `HEALTHCHECK` menuju `/api/v1/health`.
+  - Image produksi frontend menggunakan multi-stage build `node:20-alpine3.21` menuju `nginx/nginx-unprivileged:1.30.9-alpine3.24` (user non-root UID `101`, listen port `3000`, `HEALTHCHECK` menuju `/healthz`), menyalurkan reverse proxy `/api/` ke `http://backend:4000` dengan `proxy_buffering off` pada `/api/v1/users/export`, serta fallback SPA. Mode pengembangan Compose (`docker-compose.override.yml`) memakai `Dockerfile.dev` (`PORT=3000`, `VITE_API_BASE_URL=/api/v1`, `VITE_API_PROXY_TARGET=http://backend:4000`).
 
 ## 3. Spesifikasi Fungsional Backend API
 
@@ -84,6 +85,7 @@ Sistem menerapkan dua peran (`admin` dan `user`) dengan kebijakan Fine-Grained A
 | `users:password:any` | Ya | Tidak | Mengubah kata sandi pengguna mana pun |
 | `users:password:own` | Ya | Ya | Mengubah kata sandi sendiri (`params.id === actor.id`) |
 | `users:delete:any` | Ya | Tidak | Menghapus lunak pengguna lain (dilarang menghapus akun sendiri) |
+| `users:restore:any` | Ya | Tidak | Memulihkan pengguna berstatus terhapus lunak (`deleted_at = null`) |
 
 ### 3.4 Manajemen Pengguna (`/api/v1/users`)
 
@@ -91,10 +93,10 @@ Seluruh endpoint pada bagian ini wajib melewati autentikasi JWT dan pemeriksaan 
 
 1. **Daftar Pengguna (`GET /api/v1/users`)**
    - Permission: `users:list`.
-   - Query: `page` (integer >= 1, default `1`), `limit` (integer 1..100, default `10`), `q` (pencarian parsial pada `username` dan `name`, max 100 karakter), `role` (`admin` atau `user`), `createdFrom` dan `createdTo` (ISO 8601 date, `createdFrom <= createdTo`), `sortBy` (allowlist: `id`, `username`, `name`, `role`, `created_at`, `updated_at`; default `created_at`), `sortDir` (`asc` atau `desc`, default `desc`).
+   - Query: `page` (integer >= 1, default `1`), `limit` (integer 1..100, default `10`), `q` (pencarian parsial pada `username` dan `name`, max 100 karakter), `role` (`admin` atau `user`), `status` (`active`, `deleted`, atau `all`; default `active`), `createdFrom` dan `createdTo` (ISO 8601 date, `createdFrom <= createdTo`), `sortBy` (allowlist: `id`, `username`, `name`, `role`, `created_at`, `updated_at`; default `created_at`), `sortDir` (`asc` atau `desc`, default `desc`).
    - Respons `200 OK`: `{ "data": [ ... ], "meta": { "totalData", "totalPage", "currentPage", "perPage" } }`.
-   - Hanya menyertakan akun aktif (`deleted_at IS NULL`) tanpa kolom `password_hash`.
-   - Cache Redis TTL 60 detik dengan kunci berbasis counter versi `users:list:version` sehingga mutasi pengguna menginvalidasi seluruh cache daftar secara O(1) tanpa `KEYS *`.
+   - Menyaring `deleted_at IS NULL` untuk `active`, `deleted_at IS NOT NULL` untuk `deleted`, atau semua baris untuk `all` tanpa pernah menyertakan `password_hash`.
+   - Cache Redis TTL 60 detik dengan kunci berbasis counter versi `users:list:version` dan hash query yang menyertakan parameter `status` sehingga mutasi pengguna menginvalidasi seluruh cache daftar secara O(1) tanpa `KEYS *`.
 
 2. **Ringkasan Pengguna Aktif per Peran (`GET /api/v1/users/summary`)**
    - Permission: `users:summary`.
@@ -102,7 +104,7 @@ Seluruh endpoint pada bagian ini wajib melewati autentikasi JWT dan pemeriksaan 
 
 3. **Ekspor CSV Streaming (`GET /api/v1/users/export`)**
    - Permission: `users:export`.
-   - Menerapkan filter (`q`, `role`, `createdFrom`, `createdTo`) dan pengurutan (`sortBy`, `sortDir`) yang sama dengan daftar pengguna.
+   - Menerapkan filter (`q`, `role`, `status`, `createdFrom`, `createdTo`) dan pengurutan (`sortBy`, `sortDir`) yang sama dengan daftar pengguna.
    - Mengalirkan data per potongan 500 baris ke respons `text/csv; charset=utf-8` dengan header `Content-Disposition: attachment; filename="users-export.csv"` agar dataset >= 5000 baris tetap hemat memori.
    - Menerapkan sanitasi CSV Formula Injection pada nilai sel yang diawali `=`, `+`, `-`, `@`, `\t`, atau `\r`, dan tidak menyertakan `password_hash`.
 
@@ -113,7 +115,7 @@ Seluruh endpoint pada bagian ini wajib melewati autentikasi JWT dan pemeriksaan 
 
 5. **Pembuatan Pengguna (`POST /api/v1/users`)**
    - Permission: `users:create`.
-   - Body: `name` (wajib, 4..100), `username` (wajib, 4..100), `password` (wajib, 8..100), `confirm_password` (wajib, cocok dengan `password`), `role` (wajib, `admin | user`).
+   - Body: `name` (wajib, 4..100), `username` (wajib, 4..100), `password` (wajib, 8..100, memenuhi kebijakan kompleksitas minimal 1 huruf besar, 1 huruf kecil, 1 angka, dan 1 simbol), `confirm_password` (wajib, cocok dengan `password`), `role` (wajib, `admin | user`).
    - Kata sandi di-hash dengan bcrypt, konflik `username` ditolak `409 Conflict`, data disimpan bersama entri `audit_logs` (`action: CREATE`, tanpa `password_hash`) dalam satu transaksi MySQL, lalu cache diinvalidasi.
    - Respons `201 Created` disertai header `Location: /api/v1/users/<id>` dan `{ "data": { ... } }`.
 
@@ -129,7 +131,7 @@ Seluruh endpoint pada bagian ini wajib melewati autentikasi JWT dan pemeriksaan 
 
 8. **Pengubahan Kata Sandi (`PUT /api/v1/users/:id/password`)**
    - Permission: `users:password:any` atau `users:password:own`.
-   - Body: `password` (wajib, 8..100), `confirm_password` (wajib, cocok dengan `password`).
+   - Body: `password` (wajib, 8..100, memenuhi kebijakan kompleksitas minimal 1 huruf besar, 1 huruf kecil, 1 angka, dan 1 simbol), `confirm_password` (wajib, cocok dengan `password`).
    - Kata sandi baru di-hash dengan bcrypt, dicatat ke `audit_logs` (`action: UPDATE_PASSWORD`, `before: null`, `after: { "passwordChanged": true }` tanpa menyimpan plaintext maupun hash kata sandi) dalam satu transaksi, cache diinvalidasi, dan mengembalikan `204 No Content`.
 
 9. **Penghapusan Lunak Pengguna (`DELETE /api/v1/users/:id`)**
@@ -137,6 +139,11 @@ Seluruh endpoint pada bagian ini wajib melewati autentikasi JWT dan pemeriksaan 
    - Menolak penghapusan diri sendiri (`actor.id === targetId`) dengan `403 Forbidden`.
    - Body: `confirm_password` (wajib, 8..100), diverifikasi terhadap `password_hash` milik admin yang sedang login. Ketidakcocokan ditolak dengan `400 Bad Request` `{ "message": "Invalid Input", "validations": { "confirm_password": "..." } }`.
    - Mengisi kolom `deleted_at`, mencatat `audit_logs` (`action: DELETE`, memuat `before` dan `after`) dalam satu transaksi, menginvalidasi cache, dan mengembalikan `204 No Content`.
+
+10. **Pemulihan Pengguna Terhapus Lunak (`POST /api/v1/users/:id/restore`)**
+    - Permission: `users:restore:any`.
+    - Memulihkan pengguna dengan `deleted_at !== null` (`deleted_at = null`, `updated_by = actor.id`), mengembalikan `409 Conflict` jika status sudah aktif atau `404 Not Found` bila ID tidak ada.
+    - Mencatat `audit_logs` (`action: RESTORE`, memuat `before` dan `after` tanpa `password_hash`) dalam transaksi MySQL yang sama, menginvalidasi cache, dan mengembalikan `200 OK` `{ "data": PublicUser }`.
 
 ### 3.5 Endpoint Operasional dan Dokumentasi
 
@@ -150,7 +157,7 @@ Seluruh endpoint pada bagian ini wajib melewati autentikasi JWT dan pemeriksaan 
 - **Pembatasan Laju (Rate Limiting):** Maksimal 100 permintaan per 10 menit per alamat IP menggunakan `express-rate-limit`.
 - **Proteksi Transport:** Header HTTP melalui `helmet`, batas ukuran payload JSON `100kb`, dan CORS allowlist ketat berbasis `CORS_ORIGIN` dengan `credentials: true`.
 - **Logging Terstruktur:** Winston berformat JSON yang menempelkan `requestId` (dari header `X-Request-Id` atau UUID baru) pada setiap permintaan, tanpa mencatat header `Authorization`, cookie, maupun nilai kata sandi.
-- **Audit Trail Atomik:** Seluruh operasi `CREATE`, `UPDATE`, `UPDATE_PASSWORD`, dan `DELETE` pada pengguna dicatat ke tabel `audit_logs` di dalam transaksi basis data yang sama dengan mutasi utama.
+- **Audit Trail Atomik:** Seluruh operasi `CREATE`, `UPDATE`, `UPDATE_PASSWORD`, `DELETE`, dan `RESTORE` pada pengguna dicatat ke tabel `audit_logs` di dalam transaksi basis data yang sama dengan mutasi utama.
 
 ## 5. Spesifikasi Basis Data (MySQL 8.0)
 
@@ -179,7 +186,7 @@ Indeks B-Tree: `idx_users_deleted_role_created(deleted_at, role, created_at)`, `
 | `actor_id` | `INT NOT NULL FK -> users(id)` | ID aktor pelaksana |
 | `entity` | `VARCHAR(30) NOT NULL` | Nama entitas (misal `users`) |
 | `entity_id` | `INT NOT NULL` | ID entitas terdampak |
-| `action` | `VARCHAR(30) NOT NULL` | `CREATE`, `UPDATE`, `UPDATE_PASSWORD`, atau `DELETE` |
+| `action` | `VARCHAR(30) NOT NULL` | `CREATE`, `UPDATE`, `UPDATE_PASSWORD`, `DELETE`, atau `RESTORE` |
 | `before` | `JSON NULL` | Snapshot data publik sebelum mutasi |
 | `after` | `JSON NULL` | Snapshot data publik sesudah mutasi |
 | `created_at` | `DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)` | Waktu pencatatan |
@@ -202,21 +209,21 @@ Indeks B-Tree: `idx_audit_logs_actor_id(actor_id)`, `idx_audit_logs_entity(entit
 
 ## 7. Spesifikasi Frontend (`react-technical-test`)
 
-Bagian ini mendefinisikan kebutuhan antarmuka pengguna pada sub-repositori `./react-technical-test` yang mengonsumsi Backend API pada `http://127.0.0.1:${BACKEND_PORT}/api/v1`:
+Bagian ini mendefinisikan kebutuhan antarmuka pengguna pada sub-repositori `./react-technical-test` yang mengonsumsi Backend API lewat `VITE_API_BASE_URL=/api/v1` secara same-origin melalui proxy Vite saat pengembangan (target `http://127.0.0.1:4040` di host atau `http://backend:4000` di Compose override) maupun reverse proxy Nginx `/api/` menuju `http://backend:4000` pada produksi Compose:
 
-- **Halaman Login:** Autentikasi menggunakan `POST /api/v1/auth/login` dengan `credentials: 'include'` untuk menerima cookie `HttpOnly` `refresh_token`, menyimpan access token di memori klien, dan menjalankan refresh token otomatis saat access token mendekati atau melewati masa berlaku 60 menit.
-- **Dashboard Pengguna (Admin):** Menampilkan daftar pengguna dari `GET /api/v1/users` dengan navigasi paginasi, pencarian `q`, filter `role`, filter rentang tanggal (`createdFrom`/`createdTo`), sorting kolom sesuai allowlist, ringkasan pengguna aktif per peran dari `GET /api/v1/users/summary`, dan tombol Export CSV yang memicu unduhan dari `GET /api/v1/users/export`.
-- **Detail dan Pembaruan Profil:** Menampilkan detail pengguna (`GET /api/v1/users/:id`), formulir pembaruan profil (`PUT`/`PATCH /api/v1/users/:id`), dan formulir ubah kata sandi (`PUT /api/v1/users/:id/password`). Untuk peran `user`, kontrol perubahan `role` dan navigasi daftar pengguna tidak ditampilkan.
-- **Manajemen Akun (Admin):** Formulir pembuatan pengguna (`POST /api/v1/users`) serta dialog konfirmasi hapus lunak (`DELETE /api/v1/users/:id`) yang mewajibkan input `confirm_password` milik admin aktif.
-- **Desain Responsif:** Tata letak tabel, filter, dan formulir menyesuaikan ukuran layar desktop dan perangkat seluler.
+- **Halaman Login dan Pemulihan Sesi:** Autentikasi menggunakan `POST /api/v1/auth/login` dengan `credentials: 'include'` untuk menerima cookie `HttpOnly` `refresh_token`, menyimpan access token dan `expiredAt` murni di memori klien (tanpa `localStorage` atau `sessionStorage`), memulihkan sesi saat reload halaman via single-flight refresh mutex (`refreshAccessTokenMutex`), dan menjadwalkan refresh proaktif 2 menit sebelum access token kedaluwarsa (60 menit).
+- **Dashboard Pengguna (Admin):** Menampilkan daftar pengguna dari `GET /api/v1/users` dengan navigasi paginasi, pencarian `q` (debounced 400 ms), filter `role`, filter `status` (`Aktif` / `Terhapus` / `Semua`), filter rentang tanggal (`createdFrom`/`createdTo` dengan validasi penahan permintaan), kolom `Status` beserta informasi waktu terhapus, sorting kolom sesuai allowlist (`aria-sort`), ringkasan pengguna aktif per peran dari `GET /api/v1/users/summary`, aksi `Pulihkan` berkonfirmasi ganda untuk akun terhapus lunak (`POST /api/v1/users/:id/restore`), dan tombol Ekspor CSV yang mengunduh blob dari `GET /api/v1/users/export` (`proxy_buffering off` di Nginx).
+- **Detail dan Pembaruan Profil:** Menampilkan detail pengguna (`GET /api/v1/users/:id` pada rute `/users/:id` dan `/profile`), formulir pembaruan profil (`PUT`/`PATCH /api/v1/users/:id`), dan formulir ubah kata sandi (`PUT /api/v1/users/:id/password`) dengan daftar periksa kompleksitas kata sandi waktu nyata (`PasswordPolicyChecklist`) serta dialog konfirmasi sebelum eksekusi mutasi. Untuk peran `user`, akses rute `/users` diarahkan ke `/profile`, sementara elemen dan kontrol di luar hak akses (`role`, daftar pengguna, aksi admin) tidak dimuat ke DOM.
+- **Manajemen Akun, Dialog Konfirmasi, dan Kebijakan Kata Sandi (Admin):** Slide-over drawer pembuatan pengguna (`POST /api/v1/users`) dengan validasi kompleksitas kata sandi + dialog konfirmasi, dialog konfirmasi sebelum mutasi profil maupun kata sandi, serta modal hapus lunak (`DELETE /api/v1/users/:id`) yang mewajibkan input `confirm_password` milik admin aktif dengan penegakan strict conditional rendering (elemen tak berizin atau baris `actor.id` / terhapus lunak tidak dirender ke DOM).
+- **Desain Responsif dan Aksesibilitas:** Tata letak sidebar desktop dan drawer seluler (`aria-expanded`, tutup via `Escape`), tabel desktop dan daftar kartu seluler, skip-to-content link, tipografi lokal IBM Plex Sans dan JetBrains Mono tanpa CDN eksternal, serta dukungan `prefers-reduced-motion`.
 
 ## 8. Kriteria Penerimaan (Acceptance Criteria)
 
-1. Seluruh endpoint mematuhi prefiks `/api/v1/*`, metode HTTP yang tepat, kode status REST akurat, dan kebijakan RBAC/FGAC (termasuk kepemilikan resource, pencegahan eskalasi peran, dan larangan self-delete admin).
-2. Redis aktif melayani cache TTL 60 detik untuk daftar dan detail pengguna serta melakukan invalidasi O(1) pada setiap mutasi.
+1. Seluruh endpoint mematuhi prefiks `/api/v1/*`, metode HTTP yang tepat, kode status REST akurat, kebijakan kompleksitas kata sandi pada pembuatan akun dan pengubahan kata sandi, serta kebijakan RBAC/FGAC (termasuk kepemilikan resource, pencegahan eskalasi peran, larangan self-delete admin, dan izin pemulihan `users:restore:any`).
+2. Redis aktif melayani cache TTL 60 detik untuk daftar dan detail pengguna serta melakukan invalidasi O(1) pada setiap mutasi (termasuk isolasi kunci cache per `status`).
 3. Refresh token dikirim via cookie `HttpOnly` (dengan fallback body pada `/refresh` dan `/logout`), ber-TTL 7 hari di Redis, dirotasi pada setiap penggunaan, dan mencabut seluruh keluarga sesi saat reuse token lama terdeteksi.
-4. Ekspor CSV mengalirkan dataset besar (>= 5000 baris) sesuai filter dan urutan aktif tanpa menyertakan `password_hash` serta terlindung dari CSV Formula Injection.
-5. Tabel `audit_logs` mencatat seluruh operasi `CREATE`, `UPDATE`, `UPDATE_PASSWORD`, dan `DELETE` secara atomik tanpa menyimpan plaintext maupun hash kata sandi.
+4. Ekspor CSV mengalirkan dataset besar (>= 5000 baris) sesuai filter (termasuk `status`) dan urutan aktif tanpa menyertakan `password_hash` serta terlindung dari CSV Formula Injection.
+5. Tabel `audit_logs` mencatat seluruh operasi `CREATE`, `UPDATE`, `UPDATE_PASSWORD`, `DELETE`, dan `RESTORE` secara atomik tanpa menyimpan plaintext maupun hash kata sandi.
 6. Stored procedure `sp_count_active_users_by_role` terpasang, terekspos melalui `GET /api/v1/users/summary`, dan tercermin dalam berkas `express-technical-test/prisma/dump.sql`.
-7. Seluruh rangkaian unit test dan integration test lulus dengan cakupan kode >= 80%, bebas galat `tsc --noEmit`, ESLint v10 Flat Config, dan Prettier v3, serta mencatat 0 kerentanan pada `npm audit` maupun `npm audit --omit=dev`.
-8. Konfigurasi `docker-compose.yml` valid (`docker compose config`), image backend berhasil dibangun (`docker compose build`), memakai port non-bentrok (`BACKEND_PORT=4040`, `FRONTEND_PORT=3040`) dan kredensial dari `.env` workspace, serta seluruh repositori dilengkapi `README.md` dan dokumentasi API/skema yang jelas.
+7. Seluruh rangkaian unit test dan integration test pada `express-technical-test` maupun `react-technical-test` lulus dengan cakupan kode >= 80%, bebas galat `tsc --noEmit`, ESLint v10 Flat Config, dan Prettier v3, serta mencatat `0 vulnerabilities` pada `npm audit` dan `npm audit --omit=dev`.
+8. Konfigurasi `docker-compose.yml` dan `docker-compose.override.yml` valid (`docker compose config`), image produksi dan pengembangan `backend` serta `frontend` (Nginx non-root UID `101` dengan reverse proxy `/api/`) berhasil dibangun dan berstatus sehat (`Up (healthy)`), memakai port non-bentrok (`BACKEND_PORT=4040`, `FRONTEND_PORT=3040`) dan kredensial dari `.env` workspace, serta seluruh repositori dilengkapi `README.md` dan dokumentasi teknis terkait.
