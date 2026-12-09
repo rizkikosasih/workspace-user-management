@@ -1,22 +1,22 @@
 {
   "folders": [
     {
-      "name": "Workspace Technical Test (Root)",
+      "name": "Workspace User Management (Root)",
       "path": "."
     },
     {
       "name": "Backend Express API",
-      "path": "express-technical-test"
+      "path": "express-user-management"
     },
     {
       "name": "Frontend React App",
-      "path": "react-technical-test"
+      "path": "react-user-management"
     }
   ],
   "settings": {
     "git.scanRepositories": [
-      "express-technical-test",
-      "react-technical-test"
+      "express-user-management",
+      "react-user-management"
     ]
   }
 }
