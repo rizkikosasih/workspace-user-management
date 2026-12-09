@@ -4,17 +4,27 @@ services:
       context: ./express-technical-test
       dockerfile: Dockerfile
     container_name: backend
+    env_file:
+      - ./.env
     ports:
-      - "4000:4000"
-    volumes:
-      - ./express-technical-test/src:/usr/src/app/src
-      - ./express-technical-test/prisma:/usr/src/app/prisma
-      - /usr/src/app/node_modules
-    command: ["npm", "run", "dev"]
+      - "127.0.0.1:${BACKEND_PORT:-4040}:${PORT:-4000}"
     environment:
+      - NODE_ENV=${NODE_ENV:-development}
       - PORT=${PORT:-4000}
-      - DATABASE_URL=${DATABASE_URL:-mysql://root:root@local-mysql:3306/appdb}
-      - REDIS_URL=${REDIS_URL:-redis://local-redis:6379}
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_URL=${REDIS_URL}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
+      - CORS_ORIGIN=${CORS_ORIGIN:-http://localhost:3040,http://127.0.0.1:3040}
+      - RATE_LIMIT_WINDOW_MS=${RATE_LIMIT_WINDOW_MS:-600000}
+      - RATE_LIMIT_MAX=${RATE_LIMIT_MAX:-100}
+      - BCRYPT_ROUNDS=${BCRYPT_ROUNDS:-10}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 4000) + '/api/v1/health').then((r)=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     networks:
       - default
       - services_default
@@ -25,7 +35,7 @@ services:
       dockerfile: Dockerfile
     container_name: frontend
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${FRONTEND_PORT:-3040}:3000"
     volumes:
       - ./react-technical-test/src:/usr/src/app/src
       - /usr/src/app/node_modules
