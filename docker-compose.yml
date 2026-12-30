@@ -7,10 +7,11 @@ services:
     env_file:
       - ./.env
     ports:
-      - "127.0.0.1:${BACKEND_PORT:-4040}:${PORT:-4000}"
+      - "127.0.0.1:${BACKEND_PORT:-4040}:4000"
     environment:
-      - NODE_ENV=${NODE_ENV:-development}
-      - PORT=${PORT:-4000}
+      - NODE_ENV=production
+      - PORT=4000
+      - TRUST_PROXY_HOPS=1
       - DATABASE_URL=${DATABASE_URL}
       - REDIS_URL=${REDIS_URL}
       - JWT_SECRET=${JWT_SECRET}
