@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifikasi:
+    name: verifikasi
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ambil kode sumber
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Siapkan variabel contoh
+        run: cp .env.example .env
+      - name: Periksa Compose mode produksi
+        shell: bash
+        run: |
+          docker compose -f docker-compose.yml config --format json |
+            jq --exit-status '
+              .services.backend.environment as $env
+              | $env.NODE_ENV == "production"
+              and $env.PORT == "4000"
+              and $env.TRUST_PROXY_HOPS == "1"
+              and ([.services[].ports[].host_ip] | all(. == "127.0.0.1"))'
+      - name: Periksa Compose mode pengembangan
+        shell: bash
+        run: |
+          docker compose config --format json |
+            jq --exit-status '
+              .services.backend.environment as $env
+              | $env.NODE_ENV == "development"
+              and $env.PORT == "4000"
+              and $env.TRUST_PROXY_HOPS == "0"'
